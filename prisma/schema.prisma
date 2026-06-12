@@ -1,0 +1,167 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+datasource db {
+  provider = "postgresql"
+  // url wali line yahan se delete kar do
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ================= USER =================
+
+model User {
+  id        String     @id @default(uuid())
+  email     String     @unique
+  password  String
+  role      UserRole   @default(BRAND)
+  status    UserStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile    UserProfile?
+  shortlists Shortlist[]
+}
+
+model UserProfile {
+  id          String  @id @default(uuid())
+  userId      String  @unique
+  firstName   String
+  lastName    String?
+  companyName String?
+  website     String?
+  avatarUrl   String?
+  phoneNumber String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ================= CREATOR =================
+
+model Creator {
+  id           String   @id @default(uuid())
+  name         String
+  bio          String?
+  avatarUrl    String?
+  email        String?  @unique // [FIXED] Best practice if you query creators by email
+
+  country      Country  @default(GLOBAL)
+  primaryNiche Niche
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  platforms      CreatorPlatform[]
+  shortlistItems ShortlistItem[]
+
+  // [ADDED] Search fast karne ke liye indexing
+  @@index([primaryNiche, country]) 
+}
+
+model CreatorPlatform {
+  id             String       @id @default(uuid())
+  creatorId      String
+  platformType   PlatformType
+  handle         String
+  profileUrl     String
+
+  followerCount  Int          @default(0)
+  engagementRate Float        @default(0.0)
+  sampleContent  String[]
+
+  creator Creator @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@unique([creatorId, platformType])
+  // [ADDED] Sorting fast karne ke liye index (e.g., Top Followers filtered by Platform)
+  @@index([platformType, followerCount(sort: Desc)]) 
+}
+
+// ================= SHORTLIST =================
+
+model Shortlist {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items       ShortlistItem[]
+
+  @@index([userId])
+}
+
+model ShortlistItem {
+  id          String   @id @default(uuid())
+
+  shortlistId String
+  creatorId   String
+
+  shortlist   Shortlist @relation(fields: [shortlistId], references: [id], onDelete: Cascade)
+  creator     Creator   @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  status      ShortlistStatus @default(PENDING)
+  notes       String?
+  addedAt     DateTime        @default(now())
+
+  @@unique([shortlistId, creatorId])
+  // [ADDED] Optimization for relation lookups
+  @@index([creatorId]) 
+}
+
+// ================= ENUMS =================
+
+enum PlatformType {
+  YOUTUBE
+  INSTAGRAM
+  TIKTOK
+  TWITTER_X
+  LINKEDIN
+}
+
+enum Niche {
+  TECH
+  FASHION
+  LIFESTYLE
+  FINANCE
+  GAMING
+  EDUCATION
+  ENTERTAINMENT
+  FITNESS
+}
+
+enum Country {
+  INDIA
+  USA
+  UK
+  GLOBAL
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  BRAND
+  AGENCY
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum ShortlistStatus {
+  PENDING
+  CONTACTED
+  NEGOTIATING
+  APPROVED
+  REJECTED
+}
